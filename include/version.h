@@ -1,0 +1,24 @@
+#ifndef QUARK_CLI_VERSION_H
+#define QUARK_CLI_VERSION_H
+
+#define QUARK_CLI_NAME "Quark-cli"
+
+#ifndef QUARK_CLI_VER_MAJOR
+#define QUARK_CLI_VER_MAJOR 1
+#endif
+#ifndef QUARK_CLI_VER_MINOR
+#define QUARK_CLI_VER_MINOR 0
+#endif
+#ifndef QUARK_CLI_VER_MICRO
+#define QUARK_CLI_VER_MICRO 0
+#endif
+
+#ifndef QUARK_CLI_VER_STR
+#define QUARK_CLI_VER_STR "1.0.0"
+#endif
+
+#define QUARK_CLI_PROTO_MAJOR 2
+#define QUARK_CLI_PROTO_MINOR 0
+#define QUARK_CLI_PROTO_MICRO 0
+
+#endif

@@ -1,0 +1,510 @@
+name: CLI CI
+on: push
+permissions:
+  contents: write
+  actions: read
+jobs:
+  netbsd-x86_64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+              /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /opt/az \
+              2>/dev/null || true
+          df -h /
+
+      - name: Build NetBSD x86_64 native
+        uses: vmactions/netbsd-vm@v1
+        continue-on-error: true
+        with:
+          release: "10.1"
+          disable-cache: true
+          usesh: true
+          prepare: |
+            /usr/sbin/pkg_add gmake libusb1
+          run: |
+            cd "$GITHUB_WORKSPACE"
+            gmake clean
+            gmake
+            echo "--- guest identity check ---"
+            uname -a
+            file quark-cli
+            echo "----------------------------"
+            ./quark-cli --about
+            ./quark-cli --test-usb
+            mkdir -p releases
+            cp quark-cli releases/quark-cli-netbsd-x86_64
+
+      - name: Upload NetBSD x86_64 artifact
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: NetBSD x86_64
+          path: ./releases/quark-cli-netbsd-x86_64
+          archive: false
+
+  netbsd-aarch64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+              /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /opt/az \
+              2>/dev/null || true
+          df -h /
+
+      - name: Build NetBSD aarch64 native
+        uses: vmactions/netbsd-vm@v1
+        continue-on-error: true
+        with:
+          release: "10.0"
+          disable-cache: true
+          usesh: true
+          arch: aarch64
+          prepare: |
+            /usr/sbin/pkg_add gmake libusb1
+          run: |
+            cd "$GITHUB_WORKSPACE"
+            gmake clean
+            gmake
+            echo "--- guest identity check ---"
+            uname -a
+            file quark-cli
+            echo "----------------------------"
+            ./quark-cli --about
+            ./quark-cli --test-usb
+            mkdir -p releases
+            cp quark-cli releases/quark-cli-netbsd-aarch64
+
+      - name: Upload NetBSD aarch64 artifact
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: NetBSD aarch64
+          path: ./releases/quark-cli-netbsd-aarch64
+          archive: false
+
+  openbsd-x86_64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+              /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /opt/az \
+              2>/dev/null || true
+          df -h /
+
+      - name: Build OpenBSD x86_64 native
+        uses: vmactions/openbsd-vm@v1
+        continue-on-error: true
+        with:
+            usesh: true
+            prepare: |
+                pkg_add gmake libusb1--
+            run: |
+                cd "$GITHUB_WORKSPACE"
+                gmake clean
+                gmake
+                ./quark-cli --about
+                ./quark-cli --test-usb
+                mkdir -p releases
+                cp quark-cli releases/quark-cli-openbsd-x86_64
+
+      - name: Upload OpenBSD x86_64 artifact
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: OpenBSD x86_64
+          path: ./releases/quark-cli-openbsd-x86_64
+          archive: false
+
+  openbsd-aarch64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+              /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /opt/az \
+              2>/dev/null || true
+          df -h /
+
+      - name: Build OpenBSD aarch64 native
+        uses: vmactions/openbsd-vm@v1
+        continue-on-error: true
+        with:
+            usesh: true
+            arch: aarch64
+            prepare: |
+                pkg_add gmake libusb1--
+            run: |
+                cd "$GITHUB_WORKSPACE"
+                gmake clean
+                gmake
+                ./quark-cli --about
+                ./quark-cli --test-usb
+                mkdir -p releases
+                cp quark-cli releases/quark-cli-openbsd-aarch64
+
+      - name: Upload OpenBSD aarch64 artifact
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: OpenBSD aarch64
+          path: ./releases/quark-cli-openbsd-aarch64
+          archive: false
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup build dependencies
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        with:
+          packages: libusb-1.0-0-dev gcc-aarch64-linux-gnu qemu-user
+
+      - name: Build Linux
+        run: |
+          chmod +x build-releases.sh
+          ./build-releases.sh --only=linux
+
+      - name: Verify Linux x86_64 build
+        run: |
+          ./releases/quark-cli-linux-x86_64 --about
+          ./releases/quark-cli-linux-x86_64 --test-usb
+
+      - name: Verify Linux aarch64 build
+        run: |
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./releases/quark-cli-linux-aarch64 --about
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./releases/quark-cli-linux-aarch64 --test-usb
+
+      - name: Upload Linux x86_64 artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: Linux x86_64
+          path: ./releases/quark-cli-linux-x86_64
+          archive: false
+
+      - name: Upload Linux aarch64 artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: Linux aarch64
+          path: ./releases/quark-cli-linux-aarch64
+          archive: false
+
+      - name: Upload Linux universal artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: Linux universal
+          path: ./releases/quark-cli-linux-universal
+          archive: false
+
+  freebsd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup build dependencies
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        with:
+          packages: clang lld
+
+      - name: Build FreeBSD
+        run: |
+          chmod +x build-releases.sh
+          ./build-releases.sh --only=freebsd
+
+      - name: Verify FreeBSD x86_64 build
+        uses: vmactions/freebsd-vm@v1
+        continue-on-error: true
+        with:
+          usesh: true
+          run: |
+            chmod +x ./releases/quark-cli-freebsd-x86_64
+            ./releases/quark-cli-freebsd-x86_64 --about
+            ./releases/quark-cli-freebsd-x86_64 --test-usb
+
+      - name: Upload FreeBSD x86_64 artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: FreeBSD x86_64
+          path: ./releases/quark-cli-freebsd-x86_64
+          archive: false
+
+      - name: Upload FreeBSD aarch64 artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: FreeBSD aarch64
+          path: ./releases/quark-cli-freebsd-aarch64
+          archive: false
+
+      - name: Upload FreeBSD universal artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: FreeBSD universal
+          path: ./releases/quark-cli-freebsd-universal
+          archive: false
+
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup build dependencies
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        with:
+          packages: gcc-mingw-w64-x86-64 gcc-mingw-w64-x86-64-posix
+
+      - name: Cache llvm-mingw
+        id: llvm-mingw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/llvm-mingw
+          key: llvm-mingw-20260922-ucrt-ubuntu-22.04-x86_64
+
+      - name: Install llvm-mingw
+        if: steps.llvm-mingw-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -sfL -o /tmp/llvm-mingw.tar.xz \
+            https://github.com/mstorsjo/llvm-mingw/releases/download/20260922/llvm-mingw-20260922-ucrt-ubuntu-22.04-x86_64.tar.xz
+          mkdir -p ~/.local/share
+          tar xf /tmp/llvm-mingw.tar.xz -C ~/.local/share
+          mv ~/.local/share/llvm-mingw-20260922-ucrt-ubuntu-22.04-x86_64 ~/.local/share/llvm-mingw
+
+      - name: Add llvm-mingw to PATH
+        run: echo "$HOME/.local/share/llvm-mingw/bin" >> "$GITHUB_PATH"
+
+      - name: Install wine
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y wine64
+
+      - name: Build Windows
+        run: |
+          chmod +x build-releases.sh
+          ./build-releases.sh --only=windows
+
+      - name: Verify Windows x86_64 build
+        continue-on-error: true
+        run: |
+          WINE_BIN="$(command -v wine || command -v wine64 || echo /usr/lib/wine/wine64)"
+          [ -x "$WINE_BIN" ] || exit 0
+          WINEDEBUG=-all "$WINE_BIN" ./releases/quark-cli-windows-x86_64.exe --about
+          WINEDEBUG=-all "$WINE_BIN" ./releases/quark-cli-windows-x86_64.exe --test-usb
+
+      - name: Upload Windows x86_64 artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: Windows x86_64
+          path: ./releases/quark-cli-windows-x86_64.exe
+          archive: false
+
+      - name: Upload Windows arm64 artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: Windows arm64
+          path: ./releases/quark-cli-windows-arm64.exe
+          archive: false
+
+  build:
+    needs: [netbsd-x86_64, netbsd-aarch64, openbsd-x86_64, openbsd-aarch64]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+              /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /opt/az \
+              2>/dev/null || true
+          df -h /
+
+      - name: Setup build dependencies
+        uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+        with:
+          packages: cmake libxml2-dev libssl-dev
+
+      - name: Setup rcodesign
+        uses: taiki-e/cache-cargo-install-action@v3
+        with:
+          tool: apple-codesign
+
+      - name: Cache osxcross
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/osxcross
+          key: osxcross-12.3
+
+      - name: Setup osxcross
+        run: bash fetch-macos-sdk.sh
+
+      - name: Build macOS
+        env:
+          APPLE_P12_B64: ${{ secrets.APPLE_P12_B64 }}
+          APPLE_P12_PW_TXT: ${{ secrets.APPLE_P12_PW }}
+          API_KEY: ${{ secrets.APP_STORE_API_KEY }}
+        run: |
+          chmod +x build-releases.sh
+          if [ -n "$APPLE_P12_B64" ]; then
+            echo "$APPLE_P12_B64" | base64 --decode > /tmp/key.p12
+            export APPLE_P12="/tmp/key.p12"
+          fi
+          if [ -n "$APPLE_P12_PW_TXT" ]; then
+            echo "$APPLE_P12_PW_TXT" > /tmp/p12pw
+            export APPLE_P12_PW="/tmp/p12pw"
+          fi
+          if [ -n "$API_KEY" ]; then
+            echo "$API_KEY" > /tmp/app_store_key.json
+            export APPLE_NOTARY_KEY="/tmp/app_store_key.json"
+          fi
+          ./build-releases.sh --only=macos
+
+      - name: Download NetBSD x86_64 artifact
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: NetBSD x86_64
+          path: ./releases
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Unzip NetBSD x86_64 artifact if needed
+        continue-on-error: true
+        run: |
+          f=releases/quark-cli-netbsd-x86_64
+          if [ -f "$f" ] && file "$f" | grep -qi "Zip archive"; then
+            mv "$f" "$f.zip"
+            unzip -o "$f.zip" -d releases/
+            rm -f "$f.zip"
+          fi
+
+      - name: Download NetBSD aarch64 artifact
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: NetBSD aarch64
+          path: ./releases
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Unzip NetBSD aarch64 artifact if needed
+        continue-on-error: true
+        run: |
+          f=releases/quark-cli-netbsd-aarch64
+          if [ -f "$f" ] && file "$f" | grep -qi "Zip archive"; then
+            mv "$f" "$f.zip"
+            unzip -o "$f.zip" -d releases/
+            rm -f "$f.zip"
+          fi
+
+      - name: Upload macOS universal artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: macOS universal
+          path: ./releases/quark-cli-osx-universal
+          archive: false
+
+      - name: Assemble NetBSD universal
+        continue-on-error: true
+        run: |
+          if [ -f releases/quark-cli-netbsd-x86_64 ] && \
+             [ -f releases/quark-cli-netbsd-aarch64 ]; then
+            chmod +x scripts/make-netbsd-universal.sh
+            ./scripts/make-netbsd-universal.sh \
+              releases/quark-cli-netbsd-x86_64 \
+              releases/quark-cli-netbsd-aarch64 \
+              releases/quark-cli-netbsd-universal
+            ls -la releases/quark-cli-netbsd-universal
+          else
+            echo "SKIP, need both x86_64 and aarch64 binaries."
+          fi
+
+      - name: Upload NetBSD universal artifact
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: NetBSD universal
+          path: ./releases/quark-cli-netbsd-universal
+          archive: false
+
+      - name: Download OpenBSD x86_64 artifact
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: OpenBSD x86_64
+          path: ./releases
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Unzip OpenBSD x86_64 artifact if needed
+        continue-on-error: true
+        run: |
+          f=releases/quark-cli-openbsd-x86_64
+          if [ -f "$f" ] && file "$f" | grep -qi "Zip archive"; then
+            mv "$f" "$f.zip"
+            unzip -o "$f.zip" -d releases/
+            rm -f "$f.zip"
+          fi
+
+      - name: Download OpenBSD aarch64 artifact
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: OpenBSD aarch64
+          path: ./releases
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Unzip OpenBSD aarch64 artifact if needed
+        continue-on-error: true
+        run: |
+          f=releases/quark-cli-openbsd-aarch64
+          if [ -f "$f" ] && file "$f" | grep -qi "Zip archive"; then
+            mv "$f" "$f.zip"
+            unzip -o "$f.zip" -d releases/
+            rm -f "$f.zip"
+          fi
+
+      - name: Assemble OpenBSD universal
+        continue-on-error: true
+        run: |
+          if [ -f releases/quark-cli-openbsd-x86_64 ] && \
+             [ -f releases/quark-cli-openbsd-aarch64 ]; then
+            chmod +x scripts/make-openbsd-universal.sh
+            ./scripts/make-openbsd-universal.sh \
+              releases/quark-cli-openbsd-x86_64 \
+              releases/quark-cli-openbsd-aarch64 \
+              releases/quark-cli-openbsd-universal
+            rm -f releases/quark-cli-openbsd-x86_64 releases/quark-cli-openbsd-aarch64
+            ls -la releases/quark-cli-openbsd-universal
+          else
+            echo "SKIP, need both x86_64 and aarch64 binaries."
+          fi
+
+      - name: Upload OpenBSD universal
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: quark-cli-openbsd-universal
+          path: releases/quark-cli-openbsd-universal
+          archive: false
